@@ -40,9 +40,10 @@ export function updatePetals(petals, dt, time) {
   }
 }
 
-/** Draw the whole stage behind the fighters: sky, moon, mountains, temple. */
+/** Draw the whole stage behind the fighters: sky, sunset glow, moon, mountains, temple. */
 export function drawTempleStage(ctx, petals, time) {
   drawNightSky(ctx, time);
+  drawSunsetGlow(ctx);
   drawFullMoon(ctx);
   drawDistantMountains(ctx);
   drawToriiGate(ctx);
@@ -51,11 +52,30 @@ export function drawTempleStage(ctx, petals, time) {
   drawFallingPetals(ctx, petals);
 }
 
+/** Warm dusk light pooling behind the fighters, plus soft clouds breaking up
+ *  the empty upper sky — the stage glows instead of swallowing the fighters. */
+function drawSunsetGlow(ctx) {
+  const glow = ctx.createRadialGradient(640, 460, 40, 640, 460, 620);
+  glow.addColorStop(0, 'rgba(255,158,72,0.5)');
+  glow.addColorStop(0.45, 'rgba(214,94,110,0.30)');
+  glow.addColorStop(0.8, 'rgba(120,60,140,0.12)');
+  glow.addColorStop(1, 'rgba(120,60,140,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+  // soft dusk clouds in the upper third
+  ctx.fillStyle = 'rgba(255,170,120,0.10)';
+  for (const [cx, cy, rx] of [[300, 150, 190], [700, 108, 230], [1060, 190, 170], [120, 210, 130]]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawNightSky(ctx, time) {
   const sky = ctx.createLinearGradient(0, 0, 0, STAGE_HEIGHT);
-  sky.addColorStop(0, '#0b1026');
-  sky.addColorStop(0.55, '#1b2340');
-  sky.addColorStop(1, '#2c2a44');
+  sky.addColorStop(0, '#171233');
+  sky.addColorStop(0.55, '#2c2148');
+  sky.addColorStop(1, '#4a2a44');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
   // stars, twinkling slowly
@@ -95,7 +115,7 @@ function drawFullMoon(ctx) {
 }
 
 function drawDistantMountains(ctx) {
-  ctx.fillStyle = '#141a33';
+  ctx.fillStyle = '#1a2040';
   ctx.beginPath();
   ctx.moveTo(0, 470);
   ctx.lineTo(180, 330);
@@ -109,7 +129,7 @@ function drawDistantMountains(ctx) {
   ctx.closePath();
   ctx.fill();
   // pine silhouettes on the ridge
-  ctx.fillStyle = '#0e1428';
+  ctx.fillStyle = '#121831';
   for (const [px, py, s] of [[120, 452, 1], [640, 448, 1.2], [1180, 440, 0.9], [300, 458, 0.8]]) {
     ctx.beginPath();
     ctx.moveTo(px, py - 46 * s);

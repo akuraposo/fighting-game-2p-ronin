@@ -35,8 +35,8 @@ export function stageShotScene(game, name) {
     ronin.attack.t = 0.15; // inside the active window
     startAttack(oni, 'medium');
     oni.attack.t = 0.23;
-    spawnHitSpark(game.particles, 618, 420, true);
-    spawnHitSpark(game.particles, 600, 440, false);
+    spawnHitSpark(game.particles, 640, 415, true);
+    spawnHitSpark(game.particles, 622, 438, false);
     game.hitstop = 0.05;
     game.banner = null;
     return;
@@ -57,7 +57,9 @@ export function stageShotScene(game, name) {
     oni.stateT = 0;
     oni.staggerTime = 0.75;
     spawnParryBurst(game.particles, 600, 430);
-    game.banner = { text: 'PARRY!', sub: 'RONIN turns the blade', t: 0.3, dur: 0.9, color: '#78dcff' };
+    // banner raised to y 160: the bigger fighters' heads now reach where the
+    // banner used to sit, so the PARRY! text stays clear of Oni's horns
+    game.banner = { text: 'PARRY!', sub: 'RONIN turns the blade', t: 0.3, dur: 0.9, color: '#78dcff', y: 160 };
     return;
   }
   if (name === 'end') {

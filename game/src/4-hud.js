@@ -108,7 +108,7 @@ export function drawCentreBanner(ctx, banner, time) {
   const fade = age > banner.dur - 0.25 ? Math.max(0, (banner.dur - age) / 0.25) : 1;
   ctx.save();
   ctx.globalAlpha = fade;
-  ctx.translate(640, 268);
+  ctx.translate(640, banner.y ?? 268);
   ctx.scale(1 + (1 - pop) * 0.35, 1 + (1 - pop) * 0.35);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -177,7 +177,8 @@ export function drawTitleMenu(ctx, game, time) {
 }
 
 function drawControlsCard(ctx, cx, cy, title, accent, lines) {
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  // solid card: the stage behind (torii lintel) must not bleed through the text
+  ctx.fillStyle = '#0c0f22';
   ctx.fillRect(cx - 200, cy - 66, 400, 172);
   ctx.strokeStyle = accent;
   ctx.lineWidth = 3;

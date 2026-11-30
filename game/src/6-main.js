@@ -6,7 +6,7 @@
 
 import {
   createRonin, createOniBrute, integrateFighterMotion, separateFighters,
-  faceOpponent, drawFighter, FLOOR_Y,
+  faceOpponent, drawFighter, FLOOR_Y, FIGHTER_DRAW_SCALE,
 } from './1-fighter.js';
 import {
   getMove, canStartAttack, startAttack, updateAttack, attackIsActive,
@@ -508,7 +508,7 @@ function render() {
     if (f.state === 'ko') continue;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(f.x, FLOOR_Y + 8, f.halfWidth + 22, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(f.x, FLOOR_Y + 8, (f.halfWidth + 22) * FIGHTER_DRAW_SCALE, 9, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   drawProjectiles();

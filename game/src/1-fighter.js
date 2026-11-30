@@ -6,6 +6,10 @@ export const FLOOR_Y = 600;
 export const ARENA_LEFT = 70;
 export const ARENA_RIGHT = 1210;
 
+/** Visual-only draw scale: fighters render ~1.45x bigger on screen. Hitboxes,
+ *  ranges and all mechanics still use the logical height / halfWidth. */
+export const FIGHTER_DRAW_SCALE = 1.45;
+
 /** Seeded random so screenshot scenes are reproducible. */
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -117,7 +121,7 @@ export function drawFighter(ctx, f, time) {
     ctx.restore();
     return;
   }
-  ctx.scale(f.facing, 1);
+  ctx.scale(f.facing * FIGHTER_DRAW_SCALE, FIGHTER_DRAW_SCALE);
   const bob = Math.sin(time * 2.2 + f.idleSeed) * 2;
   const flash = f.hitFlash > 0;
   if (f.state === 'attack' && f.attack) drawAttackingFighter(ctx, f, bob, flash);
@@ -129,17 +133,45 @@ export function drawFighter(ctx, f, time) {
   ctx.restore();
 }
 
+/** Three vertical gi folds down the robe, so the torso is not a flat box. */
+function drawGiFolds(ctx, f, top, lean, flash) {
+  ctx.strokeStyle = flash ? '#ffffff' : f.colors.robeDark;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 3;
+  for (const fx of [-12, 0, 12]) {
+    ctx.beginPath();
+    ctx.moveTo(fx + lean, top + 58);
+    ctx.lineTo(fx + lean * 0.5, -70);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Rim light on the robe's edge, so the silhouette reads against the stage. */
+function rimLight(ctx, f, flash) {
+  ctx.strokeStyle = flash ? '#ffffff' : (f.kind === 'ronin' ? '#7d9bff' : '#ff9a7a');
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+}
+
 function drawStandingFighter(ctx, f, time, bob, flash) {
   const c = f.colors;
   const walking = f.state === 'walk';
   const legSwing = walking ? Math.sin(f.walkPhase) * 14 : 0;
   const airLift = f.onGround ? 0 : -14;
   const top = -f.height + bob + airLift;
+  // legs with feet
   ctx.fillStyle = flash ? '#ffffff' : c.pants;
-  // legs
   ctx.fillRect(-16, -78, 13, 78);
   ctx.fillRect(4 + legSwing * 0.4, -78, 13, 78);
-  // robe torso
+  ctx.fillStyle = flash ? '#ffffff' : '#141a33';
+  ctx.beginPath();
+  ctx.ellipse(-9, -3, 11, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(11 + legSwing * 0.4, -3, 11, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // robe torso with rim light and gi folds
   ctx.fillStyle = flash ? '#ffffff' : c.robe;
   ctx.beginPath();
   ctx.moveTo(-26, top + 52);
@@ -148,19 +180,27 @@ function drawStandingFighter(ctx, f, time, bob, flash) {
   ctx.lineTo(-20, -72);
   ctx.closePath();
   ctx.fill();
+  rimLight(ctx, f, flash);
+  drawGiFolds(ctx, f, top, 0, flash);
   ctx.fillStyle = flash ? '#ffffff' : c.robeDark;
   ctx.fillRect(-26, top + 52, 52, 10);
   // sash belt
   ctx.fillStyle = flash ? '#ffffff' : c.sash;
   ctx.fillRect(-24, -92, 48, 10);
-  // arms + sheathed weapon at the hip
+  // front arm reaching to the weapon's grip; Oni's arm is thick and muscled
   ctx.strokeStyle = flash ? '#ffffff' : c.robeDark;
-  ctx.lineWidth = 11;
+  ctx.lineWidth = f.kind === 'oni' ? 17 : 11;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(10, top + 66);
-  ctx.lineTo(30, -58);
+  ctx.lineTo(f.kind === 'oni' ? 34 : 24, f.kind === 'oni' ? -40 : -62);
   ctx.stroke();
+  if (f.kind === 'oni') {
+    ctx.fillStyle = flash ? '#ffffff' : c.robeDark;
+    ctx.beginPath();
+    ctx.arc(24, -52, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
   drawWeaponAtRest(ctx, f, top);
   // head
   ctx.fillStyle = flash ? '#ffffff' : c.skin;
@@ -191,71 +231,109 @@ function drawStrawHat(ctx, f, top) {
   ctx.fill();
   ctx.fillStyle = c.hatBand;
   ctx.fillRect(-12, top + 8, 28, 4);
+  // hachimaki headband peeking below the brim
+  ctx.fillStyle = c.hatBand;
+  ctx.fillRect(-15, top + 17, 32, 4);
+  // face: eyes and a set mouth under the brim
+  ctx.fillStyle = '#1d2440';
+  ctx.beginPath();
+  ctx.arc(-3, top + 26, 2.4, 0, Math.PI * 2);
+  ctx.arc(9, top + 26, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#1d2440';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, top + 36);
+  ctx.lineTo(8, top + 36);
+  ctx.stroke();
 }
 
 function drawOniHorns(ctx, f, top) {
   const c = f.colors;
+  // big horns curving high over the head
   ctx.fillStyle = '#e8d8b0';
   ctx.beginPath();
   ctx.moveTo(-12, top + 18);
-  ctx.quadraticCurveTo(-26, top - 6, -20, top - 16);
-  ctx.quadraticCurveTo(-12, top - 4, -6, top + 12);
+  ctx.quadraticCurveTo(-32, top - 12, -24, top - 32);
+  ctx.quadraticCurveTo(-14, top - 14, -6, top + 12);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
   ctx.moveTo(16, top + 18);
-  ctx.quadraticCurveTo(30, top - 6, 24, top - 16);
-  ctx.quadraticCurveTo(16, top - 4, 10, top + 12);
+  ctx.quadraticCurveTo(36, top - 12, 28, top - 32);
+  ctx.quadraticCurveTo(18, top - 14, 10, top + 12);
   ctx.closePath();
   ctx.fill();
-  // angry brow + fangs
+  // glowing amber eyes under a heavy, angry brow
+  ctx.fillStyle = '#ffd94a';
+  ctx.beginPath();
+  ctx.arc(-6, top + 26, 3.2, 0, Math.PI * 2);
+  ctx.arc(8, top + 26, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2b1210';
+  ctx.beginPath();
+  ctx.arc(-6, top + 26, 1.5, 0, Math.PI * 2);
+  ctx.arc(8, top + 26, 1.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = '#2b1210';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(-10, top + 24);
-  ctx.lineTo(2, top + 28);
-  ctx.moveTo(14, top + 24);
-  ctx.lineTo(4, top + 28);
+  ctx.moveTo(-12, top + 20);
+  ctx.lineTo(0, top + 25);
+  ctx.moveTo(14, top + 20);
+  ctx.lineTo(4, top + 25);
   ctx.stroke();
+  // two fangs
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.moveTo(-4, top + 38);
-  ctx.lineTo(0, top + 44);
-  ctx.lineTo(4, top + 38);
-  ctx.closePath();
-  ctx.fill();
+  for (const fx of [-7, 5]) {
+    ctx.beginPath();
+    ctx.moveTo(fx - 4, top + 36);
+    ctx.lineTo(fx, top + 44);
+    ctx.lineTo(fx + 4, top + 36);
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 function drawWeaponAtRest(ctx, f, top) {
   const c = f.colors;
   ctx.save();
-  ctx.translate(-14, -66);
-  ctx.rotate(0.5);
   if (f.kind === 'ronin') {
+    // katana drawn and held ready across the front, both hands on the grip
+    ctx.translate(24, -64);
+    ctx.rotate(-0.62);
+    ctx.strokeStyle = 'rgba(157,184,255,0.4)';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(104, 0);
+    ctx.stroke();
     ctx.strokeStyle = c.blade;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(64, -10);
+    ctx.lineTo(104, 0);
     ctx.stroke();
     ctx.strokeStyle = '#5a4632';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(-12, 2);
+    ctx.moveTo(-16, 0);
     ctx.lineTo(0, 0);
     ctx.stroke();
   } else {
-    // kanabo resting on the shoulder
+    // kanabo resting on the shoulder: thicker shaft, bigger studded head
+    ctx.translate(-14, -66);
+    ctx.rotate(0.5);
     ctx.fillStyle = '#6e4a26';
-    ctx.fillRect(-8, -96, 16, 96);
+    ctx.fillRect(-10, -96, 20, 96);
     ctx.fillStyle = '#8a6a3a';
     ctx.beginPath();
-    ctx.arc(0, -96, 15, 0, Math.PI * 2);
+    ctx.arc(0, -96, 18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#d8d8d8';
-    for (const [sx, sy] of [[-10, -104], [8, -100], [0, -112]]) {
+    ctx.fillStyle = '#e8e8e8';
+    for (const [sx, sy] of [[-12, -104], [10, -100], [0, -112], [-8, -88], [12, -88]]) {
       ctx.beginPath();
-      ctx.arc(sx, sy, 3, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -283,6 +361,8 @@ function drawAttackingFighter(ctx, f, bob, flash) {
   ctx.lineTo(-18 + lunge * 0.3, -72);
   ctx.closePath();
   ctx.fill();
+  rimLight(ctx, f, flash);
+  drawGiFolds(ctx, f, top, lunge * 0.3, flash);
   ctx.fillStyle = flash ? '#ffffff' : c.sash;
   ctx.fillRect(-24 + lunge * 0.3, -92, 48, 10);
   // head
@@ -323,15 +403,15 @@ function drawWeaponSwing(ctx, f, top, progress) {
   } else {
     // kanabo overhead swing
     ctx.fillStyle = '#6e4a26';
-    ctx.fillRect(-8, -30, 16, 130);
+    ctx.fillRect(-10, -30, 20, 130);
     ctx.fillStyle = c.blade;
     ctx.beginPath();
-    ctx.arc(0, 108, 20, 0, Math.PI * 2);
+    ctx.arc(0, 108, 22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#d8d8d8';
-    for (const [sx, sy] of [[-12, 100], [10, 112], [0, 122]]) {
+    ctx.fillStyle = '#e8e8e8';
+    for (const [sx, sy] of [[-14, 98], [12, 110], [0, 122], [-10, 118], [14, 96]]) {
       ctx.beginPath();
-      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -352,6 +432,8 @@ function drawBlockingFighter(ctx, f, bob, flash) {
   ctx.lineTo(-20, -72);
   ctx.closePath();
   ctx.fill();
+  rimLight(ctx, f, flash);
+  drawGiFolds(ctx, f, top, 0, flash);
   ctx.fillStyle = flash ? '#ffffff' : c.sash;
   ctx.fillRect(-24, -92, 48, 10);
   // guard: weapon held vertical in front of the body
@@ -366,11 +448,17 @@ function drawBlockingFighter(ctx, f, bob, flash) {
     ctx.stroke();
   } else {
     ctx.fillStyle = '#6e4a26';
-    ctx.fillRect(-9, -90, 18, 130);
+    ctx.fillRect(-10, -90, 20, 130);
     ctx.fillStyle = c.blade;
     ctx.beginPath();
-    ctx.arc(0, -90, 16, 0, Math.PI * 2);
+    ctx.arc(0, -90, 18, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#e8e8e8';
+    for (const [sx, sy] of [[-10, -98], [10, -84], [0, -104]]) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
   ctx.fillStyle = flash ? '#ffffff' : c.skin;
@@ -403,6 +491,8 @@ function drawStaggeredFighter(ctx, f, bob) {
   ctx.lineTo(-20, -72);
   ctx.closePath();
   ctx.fill();
+  rimLight(ctx, f, false);
+  drawGiFolds(ctx, f, top, 0, false);
   ctx.fillStyle = c.skin;
   ctx.beginPath();
   ctx.arc(2, top + 26, 17, 0, Math.PI * 2);
@@ -434,6 +524,8 @@ function drawVictoriousFighter(ctx, f, time, bob) {
   ctx.lineTo(-20, -72);
   ctx.closePath();
   ctx.fill();
+  rimLight(ctx, f, false);
+  drawGiFolds(ctx, f, top, 0, false);
   ctx.fillStyle = c.sash;
   ctx.fillRect(-24, -92, 48, 10);
   ctx.fillStyle = c.skin;
@@ -467,8 +559,11 @@ function drawVictoriousFighter(ctx, f, time, bob) {
 function drawKnockedOutFighter(ctx, f) {
   const c = f.colors;
   ctx.save();
-  ctx.rotate(f.facing * -Math.PI / 2 * 0.94);
-  ctx.translate(0, -f.height * 0.28);
+  // Lying flat on the floor, knocked backwards with a slight slump, head away
+  // from the winner. (Was: a near-90-degree rotation that stood the body
+  // upright and buried the head below the floor line.)
+  ctx.rotate(f.facing * -0.06);
+  ctx.translate(0, -f.height * 0.1);
   ctx.fillStyle = c.pants;
   ctx.fillRect(-40, -14, 80, 26);
   ctx.fillStyle = c.robe;
